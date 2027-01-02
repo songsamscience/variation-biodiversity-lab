@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="version" content="1.10">
+<meta name="version" content="1.11">
 <meta name="description" content="바지락에서 변이를 찾고, 강으로 나뉜 토끼 무리와 병이 도는 감자밭, 나무가 서로 다른 숲을 비교하며 변이와 생물다양성의 관계를 알아보는 중학교 과학 가상실험실">
 <meta property="og:title" content="송쌤과학 가상실험실 | 변이와 생물다양성">
 <meta property="og:description" content="같은 종류의 토끼도 털색이 조금씩 달라요. 강으로 나뉜 두 들판에서 여러 세대가 지나면 어떤 토끼가 많아질까요?">
@@ -108,6 +108,8 @@ body.u8-folded .lay{grid-template-columns:minmax(0,1fr)}body.u8-folded .lay>.u8-
 #foldBtn{position:absolute;z-index:6;right:12px;top:15px}
 body.u8-folded #foldBtn{right:0;top:50%;height:56px;margin-top:-28px;border-radius:var(--r-1) 0 0 var(--r-1);background:var(--surface-2);color:var(--text-1)}
 body.no-panel #foldBtn{display:none}
+/* 기록 칸을 아래로 밀면 글이 단추 밑으로 지나가므로, 단추도 제목과 함께 비켜난다. 키보드로 오면 바탕을 깔고 나타난다 */
+#foldBtn{transition:opacity .15s}body:not(.u8-folded) #foldBtn.u8-under:not(:focus-visible){opacity:0;pointer-events:none}body:not(.u8-folded) #foldBtn.u8-under:focus-visible{background:var(--surface-2);color:var(--text-1)}
 .u8-panel>section:first-child>.u8-head{padding-right:36px}
 @media (min-width:1181px){body.fs:not(.rail-keep){grid-template-columns:0 minmax(0,1fr)}}
 .shutter{position:absolute;inset:0;z-index:5;background:#fff;opacity:0;pointer-events:none;animation:shutter .32s var(--ease-out)}
@@ -195,7 +197,7 @@ fieldset.opts{margin:18px 0 0;padding:0;border:0}fieldset.opts legend{padding:0 
   .u8-copy{position:static}
   .toast{bottom:calc(var(--strip-h) + 14px + env(safe-area-inset-bottom))}
   .two-cols{grid-template-columns:1fr}
-  .drawer{width:100vw;height:88dvh;margin:auto 0 0;border-left:0;border-top:1px solid var(--line-1);border-radius:var(--r-3) var(--r-3) 0 0}
+  .drawer{width:100vw;max-width:100%;height:88dvh;margin:auto 0 0;border-left:0;border-top:1px solid var(--line-1);border-radius:var(--r-3) var(--r-3) 0 0}
   .dialog-body{padding:16px 18px 22px}.dialog-head{padding-left:18px}
 }
 @media (max-width:360px){.brand{gap:4px}.social{width:26px}.icon-btn,.topbar .u8-fs{width:31px}.topbar{gap:6px;padding-left:8px}}
@@ -1093,6 +1095,11 @@ const SS = (() => {
     t.innerHTML = one ? '' : SCREENS.map(s => `<button type="button" role="tab" id="tab-${s.id}" data-go="${s.id}" aria-controls="screen-${s.id}" aria-selected="false" tabindex="-1">${icon(s.icon || 'flask')}<span>${s.short || s.label}</span><span class="n num" id="tb-${s.id}" hidden></span></button>`).join('');
     SCREENS.forEach(s => { const b = $('#tab-' + s.id); if (b && s.label !== (s.short || s.label)) { b.title = s.label.replace(/<[^>]*>/g, ''); b.setAttribute('aria-label', b.title); } });
   }
+  /* 기록 칸을 굴리면 접는 단추를 숨긴다(투명한 단추 밑으로 글이 지나가지 않게) */
+  function syncFold() {
+    const b = $('#foldBtn'), p = b && $(`.screen[data-screen="${curScreen}"] .u8-panel`);
+    if (b) b.classList.toggle('u8-under', !!p && p.scrollTop > 4);
+  }
   function go(id) {
     if (!SCREENS.length) return;
     if (!SCREENS.some(s => s.id === id)) id = SCREENS[0].id;
@@ -1101,7 +1108,7 @@ const SS = (() => {
     $$('#tabs [role="tab"]').forEach(t => { const on = t.dataset.go === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
     document.body.dataset.screen = id;
     const cur = $(`.screen[data-screen="${id}"]`); document.body.classList.toggle('no-panel', !(cur && cur.querySelector('.u8-panel')));
-    closePops();
+    closePops(); syncFold();
     store.set('screen', id);
     if (CFG.onScreen) CFG.onScreen(id, prev);
     const tb = $('#tab-' + id); if (tb && tb.scrollIntoView && matchMedia('(max-width:760px)').matches) { const nv = $('#tabs'); nv.scrollLeft = tb.offsetLeft - (nv.clientWidth - tb.offsetWidth) / 2; }
@@ -1383,6 +1390,7 @@ const SS = (() => {
     FS = U8.fullscreen($('#fullBtn'), { onChange: () => { if (CFG.onResize) requestAnimationFrame(CFG.onResize); } });
     const fb = $('#foldBtn');
     if (fb && $('.screen .u8-panel')) { fb.hidden = false; FOLD = U8.fold(fb, { name: '기록 칸', key: KEY('fold'), onChange: () => { if (CFG.onResize) requestAnimationFrame(CFG.onResize); } }); }
+    document.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('u8-panel')) syncFold(); }, true);
     if (CFG.updates) U8.updates({ app: CFG.title, key: CFG.id, list: CFG.updates });
     if (typeof FX !== 'undefined' && FX.ok) {   // 효과음(sound_v4.js)을 쓰는 실험실만. 처음에는 언제나 꺼져 있다
       const b = $('#soundBtn'), put = on => { const s = on ? '효과음 끄기 (M)' : '효과음 켜기 (M)'; b.innerHTML = icon(on ? 'sound' : 'mute'); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', s); b.title = s; };
@@ -2145,8 +2153,9 @@ const Report = (() => {
 })();
 
 /* ═══ 자료와 계산 ═══ 토끼와 감자 규칙은 `_작업/모형/node_check.mjs`로 검산한다 */
-const APP_VERSION = '1.10', APP_DATE = '2027-01-02';
-const UPDATES = [{ v: '1.10', d: '2027-01-02', t: ['토끼 무리에서 들판이 다시 바뀌면 변이가 남은 무리와 줄어든 무리가 어떻게 되는지 비교할 수 있어요.', '갯벌, 사막, 남극, 호수의 특징을 보고 몸의 특징 카드를 놓아 보는 활동을 더했어요.', '헷갈리기 쉬운 변이 카드 네 장과 새의 부리 카드를 더했어요.'] }, { v: '1.01', d: '2027-01-01', t: ['토끼 무리의 들판이 처음에는 한 가지 풀밭이었다가, 강이 생긴 뒤 두 들판의 환경이 달라지게 고쳤어요.', '숲 비교는 나무의 종류가 다른 두 숲부터 보고, 종류마다 수가 고른지는 더 알아보기로 이어져요.', '이론에 ‘적응’과 ‘생존에 유리한 변이’를 더했어요.'] }, { v: '1.00', d: '2027-01-01', t: ['같은 종류의 생물이 서로 조금씩 다른 것이 왜 중요한지 알아보는 실험을 담았어요.'] }];
+const APP_VERSION = '1.11', APP_DATE = '2027-01-02';
+const UPDATES = [{ v: '1.11', d: '2027-01-02', t: ['휴대폰에서 이론 책자가 화면 폭에 꼭 맞게 열려요.', '기록 칸을 아래로 내려 볼 때 접는 단추가 글을 가리지 않아요.'] },
+  { v: '1.10', d: '2027-01-02', t: ['토끼 무리에서 들판이 다시 바뀌면 변이가 남은 무리와 줄어든 무리가 어떻게 되는지 비교할 수 있어요.', '갯벌, 사막, 남극, 호수의 특징을 보고 몸의 특징 카드를 놓아 보는 활동을 더했어요.', '헷갈리기 쉬운 변이 카드 네 장과 새의 부리 카드를 더했어요.'] }, { v: '1.01', d: '2027-01-01', t: ['토끼 무리의 들판이 처음에는 한 가지 풀밭이었다가, 강이 생긴 뒤 두 들판의 환경이 달라지게 고쳤어요.', '숲 비교는 나무의 종류가 다른 두 숲부터 보고, 종류마다 수가 고른지는 더 알아보기로 이어져요.', '이론에 ‘적응’과 ‘생존에 유리한 변이’를 더했어요.'] }, { v: '1.00', d: '2027-01-01', t: ['같은 종류의 생물이 서로 조금씩 다른 것이 왜 중요한지 알아보는 실험을 담았어요.'] }];
 
 /* 01 바지락 열두 개: d = 눈에 띄는 특징 */
 const CLAM = ['크림색 바탕에 갈색 물결무늬', '무늬 없이 짙은 청회색', '누런 바탕에 흰 줄무늬 두 개', '회색 바탕에 검은 삼각 얼룩', '크림색 바탕에 가는 그물무늬', '짙은 밤색에 밝은 가장자리', '앞쪽은 희고 뒤쪽은 청회색', '누런 바탕에 짙은 점무늬', '연회색 바탕에 갈색 줄무늬 세 개', '검은 바탕에 흰 번개무늬', '무늬 없이 밝은 갈색', '흰 바탕에 짙은 줄무늬 여러 개'].map((d, i) => ({ id: 'c' + i, art: 'c-' + i, d }));
